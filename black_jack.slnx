@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="black_jack/black_jack.vcxproj" Id="1bd116f4-083d-4f92-b16d-183c80d12372" />
+</Solution>
