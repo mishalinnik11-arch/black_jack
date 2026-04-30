@@ -321,6 +321,7 @@ int main() {
         drawCardWithAnimation(deck, dealerHand, DRAW_SOUND);
 
         // Показываем карты (у дилера одна скрыта)
+        cout << "\n--- РАЗДАЧА ---" << endl;
         showHandWithCards(dealerHand, "ДИЛЕР", true);  // Скрываем первую карту
         showHandWithCards(playerHand, "ВЫ");
         cout << "\nВаши очки: " << calculateScore(playerHand) << endl;
