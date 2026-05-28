@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <thread>
 #include <chrono>
+#include <fstream>
+#include <iomanip>
 
 
 #ifdef _WIN32
@@ -32,6 +34,165 @@ const std::string ANSI_BLUE_BG = "\x1B[44m";              // синий цвет
 const std::string ANSI_BRIGHT_WHITE = "\x1B[97m";         // ярко-белый цвет текста
 const std::string ANSI_WHITE_BG = "\x1B[47m";             // белый цвет фона
 const std::string ANSI_CYAN = "\x1B[36m";                 // голубой (циан) цвет текста
+
+// Структура для хранения статистики игрока
+struct PlayerStats {
+    int totalWins = 0;
+    int totalGames = 0;
+    int currentWinStreak = 0;
+    int maxWinStreak = 0;
+    int blackjackWins = 0;
+    int consecutiveBlackjacks = 0;
+    bool firstWinAchieved = false;
+    bool blackjackFirstDealAchieved = false;
+    bool winStreak4Achieved = false;
+    bool winStreak8Achieved = false;
+    bool doubleBlackjackAchieved = false;
+};
+
+// Функция для сохранения статистики в файл
+void saveStats(const PlayerStats& stats) {
+    std::ofstream file("blackjack_stats.dat", std::ios::binary);
+    if (file.is_open()) {
+        file.write(reinterpret_cast<const char*>(&stats), sizeof(PlayerStats));
+        file.close();
+    }
+}
+
+// Функция для загрузки статистики из файла
+PlayerStats loadStats() {
+    PlayerStats stats;
+    std::ifstream file("blackjack_stats.dat", std::ios::binary);
+    if (file.is_open()) {
+        file.read(reinterpret_cast<char*>(&stats), sizeof(PlayerStats));
+        file.close();
+    }
+    return stats;
+}
+
+// Функция для отображения разблокированного достижения
+void showAchievement(const std::string& name, const std::string& description) {
+    std::cout << "\n";
+    std::cout << "🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆" << std::endl;
+    std::cout << ANSI_CYAN << "        ✨ ДОСТИЖЕНИЕ РАЗБЛОКИРОВАНО! ✨" << ANSI_RESET << std::endl;
+    std::cout << "🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆" << std::endl;
+    std::cout << "\n   📜 " << ANSI_BRIGHT_WHITE << name << ANSI_RESET << std::endl;
+    std::cout << "   " << description << std::endl;
+    std::cout << "\n🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆🏆\n" << std::endl;
+    std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+}
+
+// Функция для проверки и выдачи достижений
+void checkAchievements(PlayerStats& stats, bool wonGame, bool isBlackjack, bool isFirstDeal) {
+    // 1. Новичок — выиграть первую партию
+    if (wonGame && stats.totalWins == 1 && !stats.firstWinAchieved) {
+        stats.firstWinAchieved = true;
+        showAchievement("Новичок", "Выиграйте первую партию");
+        saveStats(stats);
+    }
+
+    // 2. Везунчик — блэкджек с первой раздачи
+    if (wonGame && isBlackjack && isFirstDeal && !stats.blackjackFirstDealAchieved) {
+        stats.blackjackFirstDealAchieved = true;
+        showAchievement("Везунчик", "Выиграйте, набрав 21 очко с первой раздачи");
+        saveStats(stats);
+    }
+
+    // 3. Серийный победитель I — 4 победы подряд
+    if (wonGame && stats.currentWinStreak == 4 && !stats.winStreak4Achieved) {
+        stats.winStreak4Achieved = true;
+        showAchievement("Серийный победитель I", "Выиграйте 4 партии подряд");
+        saveStats(stats);
+    }
+
+    // 4. Серийный победитель II — 8 побед подряд
+    if (wonGame && stats.currentWinStreak == 8 && !stats.winStreak8Achieved) {
+        stats.winStreak8Achieved = true;
+        showAchievement("Серийный победитель II", "Выиграйте 8 партий подряд");
+        saveStats(stats);
+    }
+
+    // 5. Комбо-раздача — 2 блэкджека подряд
+    if (wonGame && isBlackjack && stats.consecutiveBlackjacks == 2 && !stats.doubleBlackjackAchieved) {
+        stats.doubleBlackjackAchieved = true;
+        showAchievement("Комбо-раздача", "Получите блэкджек 2 раза подряд");
+        saveStats(stats);
+    }
+}
+
+// Функция для отображения всех достижений
+void showAllAchievements(const PlayerStats& stats) {
+    std::cout << "\n╔════════════════════════════════════════════════════════╗" << std::endl;
+    std::cout << "║          🏆 ДОСТИЖЕНИЯ И РЕКОРДЫ 🏆                   ║" << std::endl;
+    std::cout << "╠════════════════════════════════════════════════════════╣" << std::endl;
+    std::cout << "║                                                       ║ " << std::endl;
+    std::cout << "║  📊 СТАТИСТИКА:                                        ║" << std::endl;
+    std::cout << "║     Всего игр: " << std::left << std::setw(37) << stats.totalGames << "   ║" << std::endl;
+    std::cout << "║     Побед: " << std::left << std::setw(41) << stats.totalWins << "  ║" << std::endl;
+    std::cout << "║     Текущая серия побед: " << std::left << std::setw(27) << stats.currentWinStreak << "   ║" << std::endl;
+    std::cout << "║     Лучшая серия побед: " << std::left << std::setw(28) << stats.maxWinStreak << "   ║" << std::endl;
+    std::cout << "║     Блэкджеков: " << std::left << std::setw(36) << stats.blackjackWins << "  ║" << std::endl;
+    std::cout << "║                                                        ║" << std::endl;
+    std::cout << "╠════════════════════════════════════════════════════════╣" << std::endl;
+    std::cout << "║  🎖️  ДОСТИЖЕНИЯ:                                      ║ " << std::endl;
+    std::cout << "║                                                        ║" << std::endl;
+
+    // Достижение 1
+    if (stats.firstWinAchieved) {
+        std::cout << "║  ✅ Новичок                                            ║" << std::endl;
+        std::cout << "║     Выиграть первую партию                            ║" << std::endl;
+    }
+    else {
+        std::cout << "║  🔒 Новичок                                            ║" << std::endl;
+        std::cout << "║     Выиграть первую партию                            ║" << std::endl;
+    }
+    std::cout << "║                                                        ║" << std::endl;
+
+    // Достижение 2
+    if (stats.blackjackFirstDealAchieved) {
+        std::cout << "║  ✅ Везунчик                                           ║" << std::endl;
+        std::cout << "║     Выиграть с блэкджеком с первой раздачи            ║" << std::endl;
+    }
+    else {
+        std::cout << "║  🔒 Везунчик                                           ║" << std::endl;
+        std::cout << "║     Выиграть с блэкджеком с первой раздачи            ║" << std::endl;
+    }
+    std::cout << "║                                                        ║" << std::endl;
+
+    // Достижение 3
+    if (stats.winStreak4Achieved) {
+        std::cout << "║  ✅ Серийный победитель I                              ║" << std::endl;
+        std::cout << "║     Выиграть 4 партии подряд                          ║" << std::endl;
+    }
+    else {
+        std::cout << "║  🔒 Серийный победитель I                              ║" << std::endl;
+        std::cout << "║     Выиграть 4 партии подряд                          ║" << std::endl;
+    }
+    std::cout << "║                                                        ║" << std::endl;
+
+    // Достижение 4
+    if (stats.winStreak8Achieved) {
+        std::cout << "║  ✅ Серийный победитель II                             ║" << std::endl;
+        std::cout << "║     Выиграть 8 партий подряд                          ║" << std::endl;
+    }
+    else {
+        std::cout << "║  🔒 Серийный победитель II                             ║" << std::endl;
+        std::cout << "║     Выиграть 8 партий подряд                          ║" << std::endl;
+    }
+    std::cout << "║                                                        ║" << std::endl;
+
+    // Достижение 5
+    if (stats.doubleBlackjackAchieved) {
+        std::cout << "║  ✅ Комбо-раздача                                      ║" << std::endl;
+        std::cout << "║     Получить блэкджек 2 раза подряд                   ║" << std::endl;
+    }
+    else {
+        std::cout << "║  🔒 Комбо-раздача                                      ║" << std::endl;
+        std::cout << "║     Получить блэкджек 2 раза подряд                   ║" << std::endl;
+    }
+    std::cout << "║                                                        ║" << std::endl;
+    std::cout << "╚════════════════════════════════════════════════════════╝" << std::endl;
+}
 
 struct Card {
     int value;      // 2-11 (11 = туз)
@@ -327,7 +488,7 @@ Card drawBackCardWithAnimation(std::vector<Card>& deck, std::vector<Card>& hand,
     return c;
 }
 
-void allMenu() {
+void allMenu(PlayerStats& stats) {
     while (true) {
         printMenuArt();
         std::cout << "1) Играть\n";
@@ -338,7 +499,6 @@ void allMenu() {
 
         char ch; std::cin >> ch;
         if (ch == '1') {
-            // Начать игру — просто выйти из меню и продолжить в main()
             return;
         }
         else if (ch == '2') {
@@ -350,9 +510,8 @@ void allMenu() {
             std::cin.get();
         }
         else if (ch == '3') {
-            std::cout << "\n--- РЕКОРДЫ И ДОСТИЖЕНИЯ ---\n";
-            std::cout << "Пока что нет сохраненных рекордов.\n";
-            std::cout << "(Нажмите любую клавишу и Enter чтобы вернуться в меню)\n";
+            showAllAchievements(stats);
+            std::cout << "\n(Нажмите любую клавишу и Enter чтобы вернуться в меню)\n";
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
             std::cin.get();
         }
@@ -366,12 +525,15 @@ void allMenu() {
     }
 }
 
-
 // ---------------- main ----------------
 
 int main() {
     setupConsole();
-    allMenu();
+
+    // Загружаем статистику
+    PlayerStats stats = loadStats();
+
+    allMenu(stats);
     std::srand((unsigned)std::time(0));
 
     bool playAgain = true;
@@ -382,6 +544,12 @@ int main() {
         shuffleDeck(deck);
 
         std::vector<Card> playerHand, dealerHand;
+
+        // Флаги для отслеживания достижений
+        bool isFirstDeal = true;
+        bool playerGotBlackjack = false;
+
+        std::cout << "\n--- РАЗДАЧА ---" << std::endl;
 
         std::cout << "\n--- РАЗДАЧА ---" << std::endl;
         // начальная раздача: игрок, дилер(скрытая), игрок, дилер(открытая)
@@ -402,8 +570,10 @@ int main() {
         while (true) {
             int playerScore = calculateScore(playerHand);
             if (playerScore == 21) {
-                std::cout << "\n🎉 BLACKJACK! У вас 21!" << std::endl; break;
+                std::cout << "\n🎉 BLACKJACK! У вас 21!" << std::endl;
+                playerGotBlackjack = true;  // ДОБАВИТЬ ЭТУ СТРОКУ
                 playSound(SOUND_WIN_BLACK_JACK);
+                break;
             }
             if (playerScore > 21) {
                 std::cout << "\n💥 ПЕРЕБОР! У вас " << playerScore << std::endl; playerBusted = true; break;
@@ -418,6 +588,7 @@ int main() {
             char choice; std::cin >> choice;
             if (choice == 'h' || choice == 'H') {
                 Card newCard = drawCardWithAnimation(deck, playerHand, DRAW_SOUND);
+                isFirstDeal = false;  // ДОБАВИТЬ ЭТУ СТРОКУ
                 std::cout << "\nВы взяли карту:" << std::endl;
                 drawSingleCard(newCard);
                 showHandWithCards(playerHand, "ВЫ");
@@ -426,9 +597,12 @@ int main() {
             else break;
         }
 
+        // Переменные для отслеживания результата
+        bool playerWon = false;
+
         if (!playerBusted) {
             std::cout << "\n--- ХОД ДИЛЕРА ---" << std::endl;
-            showHandWithCards(dealerHand, "ДИЛЕР"); // показываем обе карты
+            showHandWithCards(dealerHand, "ДИЛЕР");
             std::cout << "\nОчки дилера: " << calculateScore(dealerHand) << std::endl;
             while (calculateScore(dealerHand) < 17) {
                 std::cout << "\nДилер берет карту..." << std::endl;
@@ -446,29 +620,31 @@ int main() {
 
             if (ds > 21) {
                 std::cout << "💥 Дилер перебрал! ВЫ ВЫИГРАЛИ! 🎉" << std::endl;
-                // Проверяем, выиграл ли игрок с 21 очком
+                playerWon = true;
                 if (ps == 21) {
-                    playSound(SOUND_WIN_BLACK_JACK); // Специальный звук для выигрыша с блэкджеком
+                    playSound(SOUND_WIN_BLACK_JACK);
                 }
                 else {
-                    playSound(SOUND_WIN); // Обычный звук победы
+                    playSound(SOUND_WIN);
                 }
             }
             else if (ps > ds) {
                 std::cout << "🎉 ВЫ ВЫИГРАЛИ!" << std::endl;
-                // Проверяем, выиграл ли игрок с 21 очком
+                playerWon = true;
                 if (ps == 21) {
-                    playSound(SOUND_WIN_BLACK_JACK); // Специальный звук для выигрыша с блэкджеком
+                    playSound(SOUND_WIN_BLACK_JACK);
                 }
                 else {
-                    playSound(SOUND_WIN); // Обычный звук победы
+                    playSound(SOUND_WIN);
                 }
             }
             else if (ps < ds) {
                 std::cout << "😞 Дилер выиграл." << std::endl;
                 playSound(SOUND_LOSE);
             }
-            else std::cout << "🤝 НИЧЬЯ!" << std::endl;
+            else {
+                std::cout << "🤝 НИЧЬЯ!" << std::endl;
+            }
 
         }
         else {
@@ -477,6 +653,37 @@ int main() {
             std::cout << "========================================" << std::endl;
             playSound(SOUND_LOSE);
         }
+
+        // ДОБАВИТЬ ВЕСЬ ЭТОТ БЛОК - Обновление статистики и проверка достижений
+        stats.totalGames++;
+
+        if (playerWon) {
+            stats.totalWins++;
+            stats.currentWinStreak++;
+
+            if (stats.currentWinStreak > stats.maxWinStreak) {
+                stats.maxWinStreak = stats.currentWinStreak;
+            }
+
+            if (playerGotBlackjack) {
+                stats.blackjackWins++;
+                stats.consecutiveBlackjacks++;
+            }
+            else {
+                stats.consecutiveBlackjacks = 0;
+            }
+
+            // Проверяем достижения
+            checkAchievements(stats, true, playerGotBlackjack, isFirstDeal);
+        }
+        else {
+            stats.currentWinStreak = 0;
+            stats.consecutiveBlackjacks = 0;
+        }
+
+        // Сохраняем статистику после каждой игры
+        saveStats(stats);
+        // КОНЕЦ ДОБАВЛЯЕМОГО БЛОКА
 
         std::cout << "\n┌─────────────────────────────┐" << std::endl;
         std::cout << "│ Что дальше?                 │" << std::endl;
@@ -492,20 +699,17 @@ int main() {
             playAgain = false;
         }
         else if (again[0] == 'y' || again[0] == 'Y') {
-            playAgain = true; // продолжить игру
+            playAgain = true;
         }
         else if (again[0] == 'm' || again[0] == 'M') {
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-            allMenu(); // вернуться в меню
-            playAgain = true; // после выхода из меню продолжить цикл
+            allMenu(stats);  // ИЗМЕНИТЬ: добавить параметр stats
+            playAgain = true;
         }
         else {
-            playAgain = false; // выход
+            playAgain = false;
         }
 
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-        // очистим остаток строки на всякий случай
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     }
 
